@@ -1,0 +1,128 @@
+/*
+ * common.h - Core shared helpers for disclosure attacker/victim.
+ *
+ * Contains:
+ *   1) Page/word constants
+ *   2) Timing and hot sysctl helpers
+ *   3) Filler generation helpers
+ */
+
+#ifndef COMMON_H
+#define COMMON_H
+
+#include <errno.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdarg.h>
+#include <string.h>
+#include <sys/types.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/sysctl.h>
+
+#include <mach/mach.h>
+#include <mach/mach_time.h>
+#include <mach/thread_policy.h>
+
+#define PAGE_SZ 16384
+#define WORDS_PER_PAGE (PAGE_SZ / 4)
+
+static inline void log_emit(FILE* stream, const char* prefix, const char* fmt, ...) {
+  if (prefix && prefix[0] != '\0') {
+    fputs(prefix, stream);
+  }
+
+  va_list args;
+  va_start(args, fmt);
+  vfprintf(stream, fmt, args);
+  va_end(args);
+}
+
+#define LOG_PHASE(...) log_emit(stderr, "[phase] ", __VA_ARGS__)
+#define LOG_INFO(...) log_emit(stderr, "[info] ", __VA_ARGS__)
+#define LOG_PROGRESS(...) log_emit(stderr, "[progress] ", __VA_ARGS__)
+#define LOG_WARN(...) log_emit(stderr, "[warn] ", __VA_ARGS__)
+#define LOG_ERROR(...) log_emit(stderr, "[error] ", __VA_ARGS__)
+
+/* Fast path for vm.compressor_compressed_bytes polling (monotonically increasing). */
+static int g_cb_mib[CTL_MAXNAME];
+static size_t g_cb_mib_len;
+
+/* Timing */
+static mach_timebase_info_data_t g_timebase;
+
+__attribute__((constructor)) static void init(void) {
+  mach_timebase_info(&g_timebase);
+  g_cb_mib_len = CTL_MAXNAME;
+  if (sysctlnametomib("vm.compressor_compressed_bytes", g_cb_mib, &g_cb_mib_len) != 0) {
+    LOG_ERROR("FATAL: sysctlnametomib(vm.compressor_compressed_bytes) failed\n");
+    abort();
+  }
+}
+
+static inline uint64_t now_ns(void) {
+  uint64_t t = mach_absolute_time();
+  return t * g_timebase.numer / g_timebase.denom;
+}
+
+static inline int env_get_int(const char* name, int default_value, int min_value, int max_value) {
+  const char* raw = getenv(name);
+  if (!raw || raw[0] == '\0') {
+    return default_value;
+  }
+
+  char* end = NULL;
+  long parsed = strtol(raw, &end, 0);
+  if (!end || *end != '\0') {
+    return default_value;
+  }
+  if (parsed < min_value || parsed > max_value) {
+    return default_value;
+  }
+  return (int)parsed;
+}
+
+static inline void pin_perf_core(int tag) {
+  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+
+  thread_affinity_policy_data_t affinity = {tag};
+  thread_policy_set(mach_thread_self(), THREAD_AFFINITY_POLICY, (thread_policy_t)&affinity, 1);
+}
+
+static inline uint64_t get_phys_mem(void) {
+  uint64_t v = 0;
+  size_t len = sizeof(v);
+  sysctlbyname("hw.memsize", &v, &len, NULL, 0);
+  return v;
+}
+
+static inline uint64_t get_user_wire_limit_bytes(void) {
+  uint64_t v = 0;
+  size_t len = sizeof(v);
+  if (sysctlbyname("vm.user_wire_limit", &v, &len, NULL, 0) != 0) {
+    return 0;
+  }
+  return v;
+}
+
+static inline uint64_t get_current_wired_bytes(void) {
+  vm_statistics64_data_t vm_stat = {0};
+  mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+  if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm_stat, &count) != KERN_SUCCESS) {
+    return 0;
+  }
+  return (uint64_t)vm_stat.wire_count * PAGE_SZ;
+}
+
+/* VM compressor state */
+static inline uint64_t get_compressed_bytes(void) {
+  uint64_t v = 0;
+  size_t len = sizeof(v);
+  if (sysctl(g_cb_mib, (u_int)g_cb_mib_len, &v, &len, NULL, 0) != 0) {
+    LOG_ERROR("FATAL: sysctl(vm.compressor_compressed_bytes) failed: %s\n", strerror(errno));
+    abort();
+  }
+  return v;
+}
+
+#endif /* COMMON_H */

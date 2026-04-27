@@ -1,0 +1,6 @@
+vm.compressor_compressed_bytes
+vm.compressor.svp.zval_compressions
+vm.compressor.svp.nzval_compressions
+vm.compressor.svp.zval_decompressions
+vm.compressor.svp.nzval_decompressions
+vm.wk_compressed_bytes_total
