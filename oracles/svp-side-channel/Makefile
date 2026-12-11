@@ -1,10 +1,12 @@
 CC      = clang
-CFLAGS  = -O2 -Wall -Wextra -I include \
-          -I ../compression-side-channel/include \
-          -I ../compression-side-channel/lib/wkdm
+CFLAGS  = -O2 -Wall -Wextra -Iinclude -I../include
 
 SRCDIR  = src
+INCDIR  = include
+SHARED  = ../include
 BUILDDIR= build
+
+HEADERS = $(wildcard $(INCDIR)/*.h) $(wildcard $(SHARED)/*.h)
 
 TARGETS = $(BUILDDIR)/victim $(BUILDDIR)/attacker
 
@@ -13,10 +15,10 @@ all: $(TARGETS)
 $(BUILDDIR):
 	mkdir -p $(BUILDDIR)
 
-$(BUILDDIR)/victim: $(SRCDIR)/victim.c | $(BUILDDIR)
+$(BUILDDIR)/victim: $(SRCDIR)/victim.c $(HEADERS) | $(BUILDDIR)
 	$(CC) $(CFLAGS) -o $@ $<
 
-$(BUILDDIR)/attacker: $(SRCDIR)/attacker.c | $(BUILDDIR)
+$(BUILDDIR)/attacker: $(SRCDIR)/attacker.c $(HEADERS) | $(BUILDDIR)
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:

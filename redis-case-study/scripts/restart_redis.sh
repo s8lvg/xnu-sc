@@ -9,6 +9,7 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 REDIS_SERVER=${WKDM_REDIS_SERVER:-/tmp/redis-stack-install/bin/redis-server}
 REDIS_CLI=${WKDM_REDIS_CLI:-/tmp/redis-stack-install/bin/redis-cli}
 PIDFILE=${WKDM_PIDFILE:-/tmp/redis${PORT}.pid}
+REDIS_USER=${WKDM_REDIS_USER:-nobody}
 
 echo "[restart_redis] port=$PORT"
 
@@ -17,9 +18,9 @@ for _ in $(seq 1 20); do
   pgrep -f "redis-server.*$PORT" >/dev/null 2>&1 || break
   sleep 0.2
 done
-rm -f "$PIDFILE"
+sudo -n rm -f "$PIDFILE"
 
-"$REDIS_SERVER" --daemonize yes \
+sudo -n -u "$REDIS_USER" "$REDIS_SERVER" --daemonize yes \
   --port "$PORT" --dir /tmp --pidfile "$PIDFILE" --save "" \
   --enable-debug-command local
 

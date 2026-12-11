@@ -3,10 +3,10 @@
  *
  * Allocates a page and fills it with one of three patterns based on
  * a command received over a Unix socket:
- *   'z' → zero page (all 0x00000000)
- *   's' → single-value page (all 0xDEADBEEF)
- *   'n' → normal page (incompressible mixed data)
- *   'q' → quit
+ *   'z' -> zero page (all 0x00000000)
+ *   's' -> single-value page (all 0xDEADBEEF)
+ *   'n' -> normal page (incompressible mixed data)
+ *   'q' -> quit
  *
  * On connect, sends its PID and the page address so the attacker can
  * poll residency via proc_pidinfo. After filling, touches the page
@@ -18,7 +18,6 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#include "wkdm.h"
 #include "common.h"
 
 #define SOCK_PATH "/tmp/svp_sc.sock"

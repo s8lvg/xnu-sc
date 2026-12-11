@@ -16,7 +16,14 @@ Useful env overrides:
   WKDM_SCAN_LO
   WKDM_SCAN_HI
   WKDM_PRE_SPRAY
-  WKDM_LAYOUT_ATTEMPTS
+  WKDM_LAYOUT_PAD
+  WKDM_EVICT_WAIT_MS
+  WKDM_DECOMP_WAIT_MS
+  WKDM_REDIS_USER
+  WKDM_LAYOUT_ONLY
+  WKDM_VICTIM_SECRET_OFF
+  WKDM_SECRET_LEN
+  WKDM_SECRET_WORD_INDEX
   WKDM_BATCH_LOG_ROOT
 EOF
 }
@@ -77,6 +84,14 @@ REDIS_CLI=${WKDM_REDIS_CLI:-/tmp/redis-stack-install/bin/redis-cli}
 SETUP_ACL=${WKDM_SETUP_ACL:-"$SCRIPT_DIR/setup_acl.sh"}
 ATTACK_BIN=${WKDM_ATTACK_BIN:-"$ROOT_DIR/build/attacker_redis"}
 PIDFILE=${WKDM_PIDFILE:-/tmp/redis${PORT}.pid}
+# WKDM_REDIS_USER runs redis-server as another uid (cross-UID setting).
+REDIS_USER=${WKDM_REDIS_USER:-nobody}
+REDIS_SUDO=""
+REDIS_AS=""
+if [ -n "$REDIS_USER" ]; then
+  REDIS_SUDO="sudo -n"
+  REDIS_AS="sudo -n -u $REDIS_USER"
+fi
 REDIS_DIR=${WKDM_REDIS_DIR:-/tmp}
 REDIS_LOG=${WKDM_REDIS_LOG:-/tmp/redis${PORT}.log}
 RUN_ID_COUNTER=${WKDM_RUN_ID_COUNTER:-/tmp/redis_case_study_run_id.counter}
@@ -90,9 +105,7 @@ VICTIM_USER=${WKDM_VICTIM_USER:-victim}
 VICTIM_PASS=${WKDM_VICTIM_PASS:-victimpass}
 
 PRE_SPRAY=${WKDM_PRE_SPRAY:-146000}
-CANDIDATE_PRE_EVICT_TIMEOUT_S=${WKDM_CANDIDATE_PRE_EVICT_TIMEOUT_S:-60}
 CAL_RETRIES=${WKDM_CAL_RETRIES:-40}
-MEAS_TIMEOUT_MS=${WKDM_MEAS_TIMEOUT_MS:-1000}
 STAGE1_RETRIES=${WKDM_STAGE1_RETRIES:-12}
 STAGE1_MARGIN=${WKDM_STAGE1_MARGIN:-3}
 STAGE1_ATTEMPTS=${WKDM_STAGE1_ATTEMPTS:-6}
@@ -100,19 +113,7 @@ STAGE2_RETRIES=${WKDM_STAGE2_RETRIES:-8}
 STAGE2_MARGIN=${WKDM_STAGE2_MARGIN:-1}
 STAGE2_MAX_CANDIDATES=${WKDM_STAGE2_MAX_CANDIDATES:-128}
 STAGE2_EARLY_EXIT=${WKDM_STAGE2_EARLY_EXIT:-0}
-LAYOUT_ATTEMPTS=${WKDM_LAYOUT_ATTEMPTS:-1}
 TRIAL_TIMEOUT_S=${WKDM_TRIAL_TIMEOUT_S:-0}
-
-if [ "$MODE" = "--restart" ]; then
-  DEFAULT_PRE_EVICT_TARGET=4
-  DEFAULT_PRE_EVICT_DESIRED=3
-else
-  DEFAULT_PRE_EVICT_TARGET=3
-  DEFAULT_PRE_EVICT_DESIRED=2
-fi
-
-PRE_EVICT_TARGET=${WKDM_PRE_EVICT_TARGET:-$DEFAULT_PRE_EVICT_TARGET}
-PRE_EVICT_DESIRED=${WKDM_PRE_EVICT_DESIRED:-$DEFAULT_PRE_EVICT_DESIRED}
 
 STAMP=$(date +%Y%m%d_%H%M%S)
 MODE_NAME=${MODE#--}
@@ -149,12 +150,12 @@ stop_redis() {
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
   fi
   if [ -n "$pid" ]; then
-    kill "$pid" 2>/dev/null || true
+    $REDIS_SUDO kill "$pid" 2>/dev/null || true
   fi
-  pkill -f "redis-server.*${PORT}" 2>/dev/null || true
+  $REDIS_SUDO pkill -f "redis-server.*${PORT}" 2>/dev/null || true
   for _ in $(seq 1 30); do
     if [ -z "$(get_redis_pid)" ]; then
-      rm -f "$PIDFILE"
+      $REDIS_SUDO rm -f "$PIDFILE"
       return 0
     fi
     sleep 1
@@ -164,7 +165,9 @@ stop_redis() {
 }
 
 start_redis() {
-  "$REDIS_SERVER" --daemonize yes \
+  # Files left by a previous owner would block a redis running as another uid.
+  $REDIS_SUDO rm -f "$PIDFILE" "$REDIS_LOG"
+  $REDIS_AS "$REDIS_SERVER" --daemonize yes \
     --port "$PORT" \
     --dir "$REDIS_DIR" \
     --pidfile "$PIDFILE" \
@@ -257,11 +260,14 @@ fi
   echo "scan_hi=${SCAN_HI}"
   echo "log_dir=${RUN_DIR}"
   echo "pre_spray=${PRE_SPRAY}"
-  echo "layout_attempts=${LAYOUT_ATTEMPTS}"
+  echo "layout_only=${WKDM_LAYOUT_ONLY:-0}"
+  echo "victim_secret_off=${WKDM_VICTIM_SECRET_OFF:-1}"
+  echo "secret_len=${WKDM_SECRET_LEN:-}"
+  echo "secret_word_index=${WKDM_SECRET_WORD_INDEX:-0}"
   echo "cal_retries=${CAL_RETRIES}"
   echo "stage1_attempts=${STAGE1_ATTEMPTS}"
-  echo "candidate_pre_evict_timeout_s=${CANDIDATE_PRE_EVICT_TIMEOUT_S}"
   echo "trial_timeout_s=${TRIAL_TIMEOUT_S}"
+  echo "redis_user=${REDIS_USER:-$(id -un)}"
   echo
 } > "$SUMMARY"
 
@@ -291,24 +297,39 @@ for trial in $(seq 1 "$TRIALS"); do
     WKDM_VICTIM_PASS="$VICTIM_PASS" \
     WKDM_RUN_ID="$RUN_ID" \
     WKDM_PRE_SPRAY="$PRE_SPRAY" \
-    WKDM_PRE_EVICT_TARGET="$PRE_EVICT_TARGET" \
-    WKDM_PRE_EVICT_DESIRED="$PRE_EVICT_DESIRED" \
-    WKDM_CANDIDATE_PRE_EVICT_TIMEOUT_S="$CANDIDATE_PRE_EVICT_TIMEOUT_S" \
     WKDM_CAL_RETRIES="$CAL_RETRIES" \
-    WKDM_MEAS_TIMEOUT_MS="$MEAS_TIMEOUT_MS" \
     WKDM_STAGE1_RETRIES="$STAGE1_RETRIES" \
     WKDM_STAGE1_MARGIN="$STAGE1_MARGIN" \
     WKDM_STAGE1_ATTEMPTS="$STAGE1_ATTEMPTS" \
     WKDM_STAGE2_RETRIES="$STAGE2_RETRIES" \
     WKDM_STAGE2_MARGIN="$STAGE2_MARGIN" \
     WKDM_STAGE2_MAX_CANDIDATES="$STAGE2_MAX_CANDIDATES" \
-    WKDM_STAGE2_EARLY_EXIT="$STAGE2_EARLY_EXIT" \
-    WKDM_LAYOUT_ATTEMPTS="$LAYOUT_ATTEMPTS" \
-    "$ATTACK_BIN" "$PORT" "$REDIS_PID" "$SECRET" "$SCAN_LO" "$SCAN_HI" \
-    > "$LOG_FILE" 2>&1 &
+	  WKDM_STAGE2_EARLY_EXIT="$STAGE2_EARLY_EXIT" \
+	  WKDM_NUMERIC_OTP="${WKDM_NUMERIC_OTP:-0}" \
+	  WKDM_VICTIM_SECRET_OFF="${WKDM_VICTIM_SECRET_OFF:-}" \
+	  WKDM_OTP_STAGE1_MIN_MATCH_VOTES="${WKDM_OTP_STAGE1_MIN_MATCH_VOTES:-}" \
+	  WKDM_SECRET_CHARSET="${WKDM_SECRET_CHARSET:-}" \
+	  WKDM_STAGE1_MAX_GROUPS="${WKDM_STAGE1_MAX_GROUPS:-}" \
+	  WKDM_STAGE1_GROUP_OFFSET="${WKDM_STAGE1_GROUP_OFFSET:-}" \
+	  WKDM_STAGE1_CAL_GROUP_OFFSET="${WKDM_STAGE1_CAL_GROUP_OFFSET:-}" \
+	  WKDM_STAGE1_CAL_DUMMY="${WKDM_STAGE1_CAL_DUMMY:-}" \
+	  WKDM_STAGE1_EARLY_EXIT="${WKDM_STAGE1_EARLY_EXIT:-}" \
+	  WKDM_STAGE1_FILLER_BUCKET="${WKDM_STAGE1_FILLER_BUCKET:-}" \
+	  WKDM_SECRET_LEN="${WKDM_SECRET_LEN:-}" \
+	  WKDM_SECRET_WORD_INDEX="${WKDM_SECRET_WORD_INDEX:-}" \
+	  WKDM_DECOMP_WAIT_MS="${WKDM_DECOMP_WAIT_MS:-120}" \
+	  WKDM_COLD_ALLOC_MB="${WKDM_COLD_ALLOC_MB:-768}" \
+	    "$ATTACK_BIN" "$PORT" "$SECRET" "$SCAN_LO" "$SCAN_HI" \
+	    > "$LOG_FILE" 2>&1 &
   ATTACKER_PID=$!
   if [ "$TRIAL_TIMEOUT_S" -gt 0 ]; then
-    ( sleep "$TRIAL_TIMEOUT_S"; if kill -0 "$ATTACKER_PID" 2>/dev/null; then
+    ( remaining="$TRIAL_TIMEOUT_S"
+      while [ "$remaining" -gt 0 ]; do
+        sleep 1
+        kill -0 "$ATTACKER_PID" 2>/dev/null || exit 0
+        remaining=$((remaining - 1))
+      done
+      if kill -0 "$ATTACKER_PID" 2>/dev/null; then
         echo "[run_batch] trial=${trial} TIMEOUT after ${TRIAL_TIMEOUT_S}s, killing pid=${ATTACKER_PID}" >> "$LOG_FILE"
         kill -TERM "$ATTACKER_PID" 2>/dev/null || true
         sleep 5
@@ -326,7 +347,8 @@ for trial in $(seq 1 "$TRIALS"); do
   set -e
 
   PASS=NO
-  if grep -q "match: YES \[OK\]" "$LOG_FILE"; then
+  if grep -q "match: YES \[OK\]" "$LOG_FILE" ||
+     grep -q "layout_only: YES \[OK\]" "$LOG_FILE"; then
     PASS=YES
     pass_count=$((pass_count + 1))
   fi
@@ -334,12 +356,15 @@ for trial in $(seq 1 "$TRIALS"); do
   STAGE1_LINE=$(parse_metric "Stage 1:" "$LOG_FILE")
   STAGE2_LINE=$(parse_metric "Stage 2: recovered=" "$LOG_FILE")
   RANK_LINE=$(parse_metric "selected candidate rank=" "$LOG_FILE")
-  DISCOVERY_FAILS=$(grep -c "discovery attempt .* failed" "$LOG_FILE" || true)
+  LAYOUT_ONLY_LINE=$(parse_metric "LAYOUT_ONLY PASS" "$LOG_FILE")
 
   {
-    echo "trial=${trial} mode=${MODE_NAME} run_id=${RUN_ID} rc=${RC} pass=${PASS} redis_pid=${REDIS_PID} discovery_failures=${DISCOVERY_FAILS} log=${LOG_FILE}"
+    echo "trial=${trial} mode=${MODE_NAME} run_id=${RUN_ID} rc=${RC} pass=${PASS} redis_pid=${REDIS_PID} redis_uid=$(ps -o uid= -p "$REDIS_PID" 2>/dev/null | tr -d ' ') log=${LOG_FILE}"
     if [ -n "$RANK_LINE" ]; then
       echo "  ${RANK_LINE}"
+    fi
+    if [ -n "$LAYOUT_ONLY_LINE" ]; then
+      echo "  ${LAYOUT_ONLY_LINE}"
     fi
     if [ -n "$STAGE1_LINE" ]; then
       echo "  ${STAGE1_LINE}"
@@ -351,6 +376,19 @@ for trial in $(seq 1 "$TRIALS"); do
   } >> "$SUMMARY"
 
   echo "[run_batch] trial=${trial}/${TRIALS} mode=${MODE_NAME} run_id=${RUN_ID} rc=${RC} pass=${PASS}"
+
+  if [ "${WKDM_INTER_TRIAL_CLEANUP_S:-0}" -gt 0 ] && [ "$trial" -lt "$TRIALS" ]; then
+    CLEANUP_S="${WKDM_INTER_TRIAL_CLEANUP_S}"
+    RECOVERY_S="${WKDM_INTER_TRIAL_RECOVERY_S:-30}"
+    echo "[run_batch] cleanup: memory_pressure -l critical for ${CLEANUP_S}s"
+    nohup memory_pressure -l critical > /tmp/wkdm_cleanup.log 2>&1 < /dev/null &
+    MP_PID=$!
+    sleep "$CLEANUP_S"
+    kill "$MP_PID" 2>/dev/null || true
+    wait "$MP_PID" 2>/dev/null || true
+    sleep "$RECOVERY_S"
+    echo "[run_batch] cleanup done"
+  fi
 done
 
 {

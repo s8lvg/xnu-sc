@@ -6,11 +6,14 @@ Artifacts for "Timer-Free Memory Compressor Side Channels on macOS/XNU".
 
 - `reveng/kernel-module/` — kernel-module probe invoking the privileged `wkdmc`/`wkdmd` instructions on Apple Silicon and exposing the raw compressed byte stream and status via `procfs`.
 - `reveng/drivers/` — executable drivers that reproduce the Apple-Silicon WKdm differences from the paper (slot hash, PARTIAL split, packet layout, RLE extension, 64-byte rounding).
+- `oracles/include/` — shared headers for the user-space WKdm oracles.
 - `oracles/compression-side-channel/` — two-stage 32-bit compression oracle, with attribution and measurement loop.
 - `oracles/decompression-side-channel/` — cross-UID decompression oracle.
 - `oracles/svp-side-channel/` — coarse single-value-page oracle.
-- `redis-case-study/` — Redis 4-digit PIN recovery harness and configuration scripts.
-- `fingerprinting-case-study/` — global compressor-counter trace collection and classification pipeline.
+- `oracles/wkdm-simulation/` — offline WKdm simulator.
+- `scripts/` — batch evaluation runner (`run_shared_batch.py`) and host denoising helper (`denoise.sh`).
+- `redis-case-study/` — cross-UID Redis 32-bit value recovery harness and configuration scripts.
+- `fingerprinting-case-study/` — global compressor-counter trace collection (`tracer/`) and classification/analysis pipeline.
 
 ## Reproducing the paper
 

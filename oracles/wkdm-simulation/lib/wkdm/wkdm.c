@@ -285,21 +285,3 @@ size_t wkdm_compress(const uint32_t *src, uint32_t *dst, size_t num_words, wkdm_
     if (filt_heap) free(filt_pkts);
     return out_size;
 }
-
-int wkdm_decompress(const uint32_t *src, uint32_t *dst, size_t num_words) {
-    (void)src;
-    (void)dst;
-    (void)num_words;
-    return -1;
-}
-
-void wkdm_get_tags(const uint32_t *src, uint8_t *tags, size_t num_words) {
-    uint32_t init_dict_vals[WK_DICT_SIZE];
-    init_dict(init_dict_vals);
-    classify_words(src, num_words, init_dict_vals, tags, NULL, NULL);
-}
-
-void wkdm_get_tags_with_dict(const uint32_t *src, uint8_t *tags, size_t num_words,
-                             const uint32_t *init_dict_vals) {
-    classify_words(src, num_words, init_dict_vals, tags, NULL, NULL);
-}

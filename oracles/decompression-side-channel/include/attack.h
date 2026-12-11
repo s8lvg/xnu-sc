@@ -5,51 +5,33 @@
 #include <stdint.h>
 #include <sys/types.h>
 
-#include "wkdm/wkdm.h"
+#include "wkdm.h"
 #include "common.h"
 #include "pressure.h"
 #include "protocol.h"
 
 /* Stage 1 multi-slot: 16 candidates + 12 fillers = 28 MISS words. */
-#define ATTACK_MULTI_K 16
 #define ATTACK_MULTI_FILLER 12
-/* MISS-only prefix length used during victim-page discovery and Stage-1 single probes. */
+/* MISS-only prefix length used during Stage-1 single probes. */
 #define ATTACK_FIND_PREFIX_WORDS 27
 
 #define ATTACK_MATCH_DELTA 128
 #define ATTACK_NOMATCH_DELTA 192
 
-#define ATTACK_PRESSURE_MARGIN_MB 25
-#define ATTACK_CHURN_WORKERS 2
-#define ATTACK_ATTACKER_CORE_TAG 1
-#define ATTACK_CHURN_CORE_TAG_BASE 2
-/* Fraction of each worker region kept resident before cycling pages out. */
-#define ATTACK_CHURN_WINDOW_PCT 93
+/* classify_decomp decision threshold on (match_votes - nomatch_votes); margin 1 needs a 2-vote lead. */
+#define ATTACK_CLASSIFY_MARGIN 1
 
-/* classify_decomp decision threshold on (match_votes - nomatch_votes).
- * Decomp's differential oracle is noisier than compression's exact-delta
- * check, so default to a 3-vote lead. */
-#define ATTACK_CLASSIFY_MARGIN 2
-
-/* classify_decomp return values */
-#define CLASSIFY_UNKNOWN (-1)
-#define CLASSIFY_NOMATCH 0
-#define CLASSIFY_MATCH 1
-
-#define ATTACK_STAGE1_PROBE_LOW_BITS 0x1u
 /* Higher than compression-side because the differential oracle is noisier and
- * many rounds get filtered as "page not yet compressed" — more retries lets
+ * many rounds get filtered as "page not yet compressed" - more retries lets
  * the classifier collect enough valid samples to reach the vote margin. */
 #define ATTACK_DEFAULT_RETRIES 40
 
 /* Default time to wait for the victim's data page to compress (ms).
  * Workers run continuously; we sleep this long, then trigger READ. */
-#define ATTACK_COMP_DETECT_MS_DEFAULT 800
+#define ATTACK_COMP_DETECT_MS_DEFAULT 150
 
 typedef struct {
   int sock_fd;
-  pid_t victim_pid;
-  uint64_t victim_addr;
 } attack_ctx_t;
 
 typedef struct {

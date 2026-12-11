@@ -1,9 +1,8 @@
-/* victim.c — Standalone victim for cross-process attack. */
+/* victim.c - Standalone victim for cross-process attack. */
 
 #include <assert.h>
 #include <string.h>
 #include <sys/mman.h>
-#include "wkdm/wkdm.h"
 #include "common.h"
 #include "protocol.h"
 

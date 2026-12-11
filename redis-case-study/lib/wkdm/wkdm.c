@@ -232,8 +232,8 @@ static size_t pack_packets(const wk_pkt_t *pkts, size_t n, uint8_t *out) {
 
 /*
  * WKdm compression matching Apple Silicon hardware behavior:
- * classify words → RLE-filter packets → bit-pack → trim trailing zeros
- * → round up to 64-byte boundary. Falls back to raw page copy when
+ * classify words -> RLE-filter packets -> bit-pack -> trim trailing zeros
+ * -> round up to 64-byte boundary. Falls back to raw page copy when
  * the compressed stream exceeds the input size.
  */
 size_t wkdm_compress(const uint32_t *src, uint32_t *dst, size_t num_words, wkdm_result_t *result) {

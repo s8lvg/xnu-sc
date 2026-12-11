@@ -1,9 +1,9 @@
-/* victim_decomp.c — Victim for cross-UID decompression-oracle attack.
+/* victim_decomp.c - Victim for cross-UID decompression-oracle attack.
  *
  * Differences from victim.c:
  *   1. Prints VICTIM_PAGE=0x<addr> so the attacker can pass it on the command
  *      line without needing proc_pidinfo to enumerate regions.
- *   2. Handles the extended protocol: word_count == 0 is a READ trigger —
+ *   2. Handles the extended protocol: word_count == 0 is a READ trigger -
  *      the victim reads one word from its page, causing the kernel to
  *      decompress the page if it is currently compressed.
  */
@@ -11,12 +11,8 @@
 #include <assert.h>
 #include <string.h>
 #include <sys/mman.h>
-#include "wkdm/wkdm.h"
 #include "common.h"
 #include "protocol.h"
-
-#define VICTIM_PAGE_PROT (PROT_READ | PROT_WRITE)
-#define VICTIM_PAGE_FLAGS (MAP_ANON | MAP_PRIVATE)
 
 int main(int argc, char** argv) {
   setvbuf(stdout, NULL, _IONBF, 0);
@@ -28,7 +24,7 @@ int main(int argc, char** argv) {
   }
 
   uint32_t secret = (uint32_t)strtoul(argv[1], NULL, 0);
-  uint32_t* page = mmap(NULL, PAGE_SZ, VICTIM_PAGE_PROT, VICTIM_PAGE_FLAGS, -1, 0);
+  uint32_t* page = mmap(NULL, PAGE_SZ, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
 
   memset(page, 0, PAGE_SZ);
   page[VICTIM_POS] = secret;

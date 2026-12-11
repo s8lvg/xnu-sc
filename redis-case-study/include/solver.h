@@ -85,7 +85,7 @@ __attribute__((constructor)) static void precompute_decompositions(void) {
  * success, filling *out. Returns 0 if the target is out of range,
  * infeasible, or requires miss=0 (no MISS to seed the WKdm dictionary).
  */
-static inline __attribute__((unused)) int prefix_decompose(int target, packet_counts_t *out) {
+static inline int prefix_decompose(int target, packet_counts_t *out) {
   if (target < 0 || target > MAX_TARGET_BITS || decomposition_table[target].miss < 1) return 0;
   *out = decomposition_table[target];
   return 1;
@@ -99,7 +99,7 @@ static inline __attribute__((unused)) int prefix_decompose(int target, packet_co
  * HIT runs <= 3, no trailing ZEROs that could merge with page zeros.
  * Returns the filler word count (= total packets in counts).
  */
-static inline __attribute__((unused)) int build_prefix_filler(const packet_counts_t *counts,
+static inline int build_prefix_filler(const packet_counts_t *counts,
                                                               int bucket, int bit9, uint32_t *out) {
   int pos = 0;
   int e_left = counts->exact;

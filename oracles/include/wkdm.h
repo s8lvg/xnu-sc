@@ -34,7 +34,7 @@ static inline uint8_t wk_hw_bucket(uint32_t word) {
 #define WK_HIGH_BITS(w) ((w) >> WK_NUM_LOW_BITS)
 #define WK_LOW_BITS(w)  ((w) & WK_LOW_BITS_MASK)
 
-// Packet counts by tag — the composition of a block or filler.
+// Packet counts by tag - the composition of a block or filler.
 typedef struct {
     int miss;
     int partial;
@@ -45,19 +45,5 @@ typedef struct {
 static inline int wkdm_total_packets(const wkdm_packet_counts_t *c) {
     return c->miss + c->partial + c->exact + c->zero;
 }
-
-// Compression result structure for analysis
-typedef struct {
-    size_t compressed_size;
-    wkdm_packet_counts_t counts;
-} wkdm_result_t;
-
-// Hardware packet clone:
-// - Apple Silicon classing rules (hash + upper-23 partial matching)
-// - Packet grammar: ZERO/MISS/HIT/EXT( PARTIAL | RLE )
-// - RLE filter and bit packing mirror lab11 hardware observations
-// - Falls back to raw page copy when packet stream exceeds input size
-// - Returns rounded 64-byte compressed size (capped at input size)
-size_t wkdm_compress(const uint32_t *src, uint32_t *dst, size_t num_words, wkdm_result_t *result);
 
 #endif // WKDM_H

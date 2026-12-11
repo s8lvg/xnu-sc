@@ -44,18 +44,18 @@ static inline void log_emit(FILE* stream, const char* prefix, const char* fmt, .
 #define LOG_WARN(...) log_emit(stderr, "[warn] ", __VA_ARGS__)
 #define LOG_ERROR(...) log_emit(stderr, "[error] ", __VA_ARGS__)
 
-/* Fast path for vm.compressor_compressed_bytes polling (monotonically increasing). */
-static int g_cb_mib[CTL_MAXNAME];
-static size_t g_cb_mib_len;
+/* Fast path for vm.compressor_bytes_used polling (decreases on decompress). */
+static int g_bused_mib[CTL_MAXNAME];
+static size_t g_bused_mib_len;
 
 /* Timing */
 static mach_timebase_info_data_t g_timebase;
 
 __attribute__((constructor)) static void init(void) {
   mach_timebase_info(&g_timebase);
-  g_cb_mib_len = CTL_MAXNAME;
-  if (sysctlnametomib("vm.compressor_compressed_bytes", g_cb_mib, &g_cb_mib_len) != 0) {
-    LOG_ERROR("FATAL: sysctlnametomib(vm.compressor_compressed_bytes) failed\n");
+  g_bused_mib_len = CTL_MAXNAME;
+  if (sysctlnametomib("vm.compressor_bytes_used", g_bused_mib, &g_bused_mib_len) != 0) {
+    LOG_ERROR("FATAL: sysctlnametomib(vm.compressor_bytes_used) failed\n");
     abort();
   }
 }
@@ -114,12 +114,11 @@ static inline uint64_t get_current_wired_bytes(void) {
   return (uint64_t)vm_stat.wire_count * PAGE_SZ;
 }
 
-/* VM compressor state */
-static inline uint64_t get_compressed_bytes(void) {
+static inline uint64_t get_compressor_bytes_used(void) {
   uint64_t v = 0;
   size_t len = sizeof(v);
-  if (sysctl(g_cb_mib, (u_int)g_cb_mib_len, &v, &len, NULL, 0) != 0) {
-    LOG_ERROR("FATAL: sysctl(vm.compressor_compressed_bytes) failed: %s\n", strerror(errno));
+  if (sysctl(g_bused_mib, (u_int)g_bused_mib_len, &v, &len, NULL, 0) != 0) {
+    LOG_ERROR("FATAL: sysctl(vm.compressor_bytes_used) failed: %s\n", strerror(errno));
     abort();
   }
   return v;

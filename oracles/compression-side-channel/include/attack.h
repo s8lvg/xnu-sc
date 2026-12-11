@@ -7,35 +7,19 @@
 #include <libproc.h>
 #include <sys/proc_info.h>
 
-#include "wkdm/wkdm.h"
+#include "wkdm.h"
 #include "common.h"
 #include "pressure.h"
 #include "protocol.h"
-
-/* Stage 1 multi-slot: 16 candidates per group test. */
-#define ATTACK_MULTI_K 16
-
-#define ATTACK_PRESSURE_MARGIN_MB 25
-#define ATTACK_CHURN_WORKERS 2
-#define ATTACK_ATTACKER_CORE_TAG 1
-#define ATTACK_CHURN_CORE_TAG_BASE 2
-/* Fraction of each worker region kept resident before cycling pages out. */
-#define ATTACK_CHURN_WINDOW_PCT 93
 
 /* classify_prefix decision threshold on (match_votes - nomatch_votes).
  * 0 means: first observed vote decides.
  */
 #define ATTACK_CLASSIFY_MARGIN 0
 
-/* classify_prefix return values */
-#define CLASSIFY_UNKNOWN (-1)
-#define CLASSIFY_NOMATCH 0
-#define CLASSIFY_MATCH 1
-
 #define ATTACK_MAX_CANDIDATE_REGIONS 64
 #define ATTACK_FIND_ATTEMPTS 8
 #define ATTACK_FIND_TIMEOUT_S 20.0
-#define ATTACK_STAGE1_PROBE_LOW_BITS 0x1u
 
 #define ATTACK_DEFAULT_RETRIES 20
 
@@ -193,7 +177,7 @@ static inline __attribute__((unused)) uint64_t find_victim_page(int sock_fd, pid
  * through a pre-send race. Within the polling window, cb_prev is advanced on
  * every observed increment so that a churn worker's compression event and
  * the victim's own event are resolved as separate deltas rather than one
- * combined jump. No filtering — the caller decides what a usable delta is.
+ * combined jump. No filtering - the caller decides what a usable delta is.
  */
 static inline __attribute__((unused)) int64_t send_and_measure(const attack_ctx_t* ctx, const uint32_t* prefix,
                                                                int prefix_len, uint64_t timeout_ns) {

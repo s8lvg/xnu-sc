@@ -3,13 +3,13 @@
 
 #include <stdint.h>
 
-#include "wkdm/wkdm.h"
+#include "wkdm.h"
 
 /*
  * Group-based dynamic-programming change-making for filler calibration.
  *
  * Filler is composed of 4-packet groups. Each group has a bit cost from
- * a set of 29 RLE-safe values: 8 cmd + {32·m + 14·p + 4·e : m+p+e+z = 4}
+ * a set of 29 RLE-safe values: 8 cmd + {32*m + 14*p + 4*e : m+p+e+z = 4}
  * (excluding all-ZERO and 4-EXACT).
  *
  * Adding N = 4k packets at position 0 of the page: total groups increase
@@ -83,9 +83,9 @@ static inline __attribute__((unused)) int prefix_decompose(int target, wkdm_pack
 /*
  * Build filler: [miss_0, up-to-3 EXACT copies, miss_1, up-to-3 EXACT copies,
  *                ..., PARTIALs, ZEROs]. All at one bucket.  Filler bit9 is
- * set per `bit9` — pass the opposite of the probe's bit9 so filler upper-23
+ * set per `bit9` - pass the opposite of the probe's bit9 so filler upper-23
  * values can never collide with probe candidates in the same bucket.
- * HIT runs ≤ 3, no trailing ZEROs that could merge with page zeros.
+ * HIT runs <= 3, no trailing ZEROs that could merge with page zeros.
  * Returns the filler word count (= total packets in counts).
  */
 static inline __attribute__((unused)) int build_prefix_filler(const wkdm_packet_counts_t *counts,
@@ -104,7 +104,7 @@ static inline __attribute__((unused)) int build_prefix_filler(const wkdm_packet_
     for (int j = 0; j < chunk; j++) out[pos++] = miss_word;
     e_left -= chunk;
   }
-  /* Shouldn't happen given exact ≤ 3·miss constraint from block composition. */
+  /* Shouldn't happen given exact <= 3*miss constraint from block composition. */
   for (int j = 0; j < e_left; j++) {
     if (pos > 0) out[pos] = out[pos - 1];
     pos++;

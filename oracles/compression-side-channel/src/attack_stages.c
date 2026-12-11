@@ -5,14 +5,7 @@
 #include "attack.h"
 #include "solver.h"
 
-#define STAGE1_BIT9_PASSES 2
-#define STAGE1_PROGRESS_INTERVAL 100
-
-#define STAGE2_EXACT_SUFFIX 0x42u
-#define STAGE2_LOWER_CANDIDATE_COUNT 512u
-#define STAGE2_PROGRESS_INTERVAL 128
-
-/* Filler calibration — shared by both stages.
+/* Filler calibration - shared by both stages.
  *
  * Measure slot_chunks at T=CAL_DENSE_MIN (chunks_floor), then binary-search in
  * [CAL_DENSE_MIN, CAL_MAX_TARGET] for the smallest T with slot_chunks >
@@ -20,11 +13,7 @@
  * programming spacing is 2 bits, within the MISS/PARTIAL and PARTIAL/EXACT
  * margins.
  */
-#define CAL_MAX_TARGET    680   /* max filler bits (k=5 groups = 20 words = 80 bytes) */
-#define CAL_DENSE_MIN     100   /* target below this is in sparse dynamic-programming region */
-#define CAL_N_RETRIES     20    /* max attempts per oracle query */
 #define CAL_DELTA_MAX     1024  /* clean-measurement threshold */
-#define CAL_MAX_FILLER    32    /* max filler words in any decomposition */
 #define CAL_MAX_PROBE     16    /* max probe words (Stage 1 group test) */
 #define CAL_SEND_LEN      (CAL_MAX_FILLER + CAL_MAX_PROBE)
 
@@ -54,7 +43,7 @@ static inline int delta_is_clean(int64_t delta) {
 
 /*
  * Find nearest decomposable target to `mid` within (lo, hi). Searches the
- * sequence mid+0, mid±2, mid±4, ..., mid±18 and returns the first hit.
+ * sequence mid+0, mid+/-2, mid+/-4, ..., mid+/-18 and returns the first hit.
  * Returns -1 if none found. prefix_decompose guards its own bounds.
  */
 static int find_feasible_near(int mid, int lo, int hi) {
@@ -63,7 +52,7 @@ static int find_feasible_near(int mid, int lo, int hi) {
       int test = mid + sign * step;
       wkdm_packet_counts_t tc;
       if (test > lo && test < hi && prefix_decompose(test, &tc)) return test;
-      if (step == 0) break;  /* ±0 is the same point */
+      if (step == 0) break;  /* +/-0 is the same point */
     }
   }
   return -1;
@@ -121,8 +110,8 @@ static int cal_bsearch(const attack_ctx_t *ctx, int bucket, int filler_bit9,
 /*
  * Calibrate a filler for the given probe so that [filler | probe] lands
  * just past a 64-byte pool boundary.  The MATCH outcome (one probe word
- * substitutes a lower-weight encoding, e.g. MISS→PARTIAL for Stage 1 or
- * PARTIAL→EXACT for Stage 2) falls one bucket below the calibrated hi.
+ * substitutes a lower-weight encoding, e.g. MISS->PARTIAL for Stage 1 or
+ * PARTIAL->EXACT for Stage 2) falls one bucket below the calibrated hi.
  *
  * filler_bit9 should be the opposite of any probe word's bit9, so filler
  * upper-23 bits can't accidentally collide with a probe candidate sharing
@@ -201,7 +190,7 @@ int run_stage1(const attack_ctx_t* ctx, int retries, int decision_margin, uint32
            approx_candidates);
 
   /* Calibrate the group filler once (bit cost is independent of bit9, so
-   * both passes can share). Single-filler cal stays lazy — it depends on
+   * both passes can share). Single-filler cal stays lazy - it depends on
    * fresh state after a group match. */
   calibration_t group_cal;
   {

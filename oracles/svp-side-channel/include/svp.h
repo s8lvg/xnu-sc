@@ -7,8 +7,6 @@
 typedef struct {
   uint64_t zval_comp;
   uint64_t nzval_comp;
-  uint64_t zval_decomp;
-  uint64_t nzval_decomp;
 } svp_counters_t;
 
 static inline int svp_read(svp_counters_t *out) {
@@ -22,23 +20,13 @@ static inline int svp_read(svp_counters_t *out) {
   if (sysctlbyname("vm.compressor.svp.nzval_compressions", &out->nzval_comp, &len, NULL, 0))
     return -1;
 
-  len = sizeof(out->zval_decomp);
-  if (sysctlbyname("vm.compressor.svp.zval_decompressions", &out->zval_decomp, &len, NULL, 0))
-    return -1;
-
-  len = sizeof(out->nzval_decomp);
-  if (sysctlbyname("vm.compressor.svp.nzval_decompressions", &out->nzval_decomp, &len, NULL, 0))
-    return -1;
-
   return 0;
 }
 
 static inline void svp_delta(const svp_counters_t *before, const svp_counters_t *after,
                              svp_counters_t *delta) {
-  delta->zval_comp   = after->zval_comp   - before->zval_comp;
-  delta->nzval_comp  = after->nzval_comp  - before->nzval_comp;
-  delta->zval_decomp = after->zval_decomp - before->zval_decomp;
-  delta->nzval_decomp= after->nzval_decomp- before->nzval_decomp;
+  delta->zval_comp  = after->zval_comp  - before->zval_comp;
+  delta->nzval_comp = after->nzval_comp - before->nzval_comp;
 }
 
 /* Classify page type from SVP counter deltas. */

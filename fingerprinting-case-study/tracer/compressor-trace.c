@@ -1,5 +1,5 @@
 /*
- * compressor-trace — long-lived tracer with FIFO command interface.
+ * compressor-trace - long-lived tracer with FIFO command interface.
  *
  * Layout under <runtime_dir>:
  *   cmd          (FIFO, orchestrator -> tracer)

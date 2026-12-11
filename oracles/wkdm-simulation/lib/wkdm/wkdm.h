@@ -51,14 +51,4 @@ typedef struct {
 // - Returns rounded 64-byte compressed size (capped at input size)
 size_t wkdm_compress(const uint32_t *src, uint32_t *dst, size_t num_words, wkdm_result_t *result);
 
-// Not implemented in this API shape (compressed size/mode is not passed in).
-int wkdm_decompress(const uint32_t *src, uint32_t *dst, size_t num_words);
-
-// Return tag sequence for analysis (tags array must be at least num_words bytes)
-void wkdm_get_tags(const uint32_t *src, uint8_t *tags, size_t num_words);
-
-// Same as wkdm_get_tags(), but with custom dictionary initialization.
-void wkdm_get_tags_with_dict(const uint32_t *src, uint8_t *tags, size_t num_words,
-                              const uint32_t *init_dict);
-
 #endif // WKDM_H

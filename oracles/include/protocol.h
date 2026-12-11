@@ -8,9 +8,12 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-/* Victim protocol over AF_UNIX socket:
+/* Victim protocol over AF_UNIX stream socket:
  *   request: [uint16_t word_count][word_count * uint32_t prefix words]
  *   response: [uint8_t ack]
+ *
+ * Extended protocol (decompression side-channel): word_count == 0 is a READ
+ * trigger - victim touches its page to force decompression, then sends ack.
  */
 
 #define DEFAULT_SOCKET_PATH "/tmp/wkdm-disclosure.sock"
@@ -47,19 +50,6 @@ static inline int attacker_connect(const char* path) {
   }
 
   return fd;
-}
-
-/* Send a read-trigger (nwords=0): victim touches its page to force decompression. */
-static inline int attacker_send_read_trigger(int fd) {
-  uint16_t nwords = 0;
-  if (protocol_write_all(fd, &nwords, sizeof(nwords)) < 0) {
-    return -1;
-  }
-  uint8_t ack;
-  if (read(fd, &ack, 1) != 1) {
-    return -1;
-  }
-  return 0;
 }
 
 static inline int attacker_send_prefix(int fd, const uint32_t* words, uint16_t nwords) {

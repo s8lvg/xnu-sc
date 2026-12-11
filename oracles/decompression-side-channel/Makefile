@@ -1,28 +1,22 @@
 CC       = cc
-CFLAGS   = -O2 -Wall -Iinclude -Ilib
+CFLAGS   = -O2 -Wall -Iinclude -I../include
 LDFLAGS  = -lpthread -lm
 
 SRCDIR   = src
 INCDIR   = include
-LIBDIR   = lib/wkdm
+SHARED   = ../include
 BUILDDIR = build
 
-WKDM     = $(LIBDIR)/wkdm.c
-WKDM_H   = $(LIBDIR)/wkdm.h
-HEADERS  = $(wildcard $(INCDIR)/*.h)
+HEADERS  = $(wildcard $(INCDIR)/*.h) $(wildcard $(SHARED)/*.h)
 
 TARGETS  = attacker victim
 
-WKDM_OBJ = $(BUILDDIR)/wkdm.o
-
 ATTACKER_OBJS = \
 	$(BUILDDIR)/attacker.o \
-	$(BUILDDIR)/attack_stages.o \
-	$(WKDM_OBJ)
+	$(BUILDDIR)/attack_stages.o
 
 VICTIM_OBJS = \
-	$(BUILDDIR)/victim.o \
-	$(WKDM_OBJ)
+	$(BUILDDIR)/victim.o
 
 all: $(addprefix $(BUILDDIR)/,$(TARGETS))
 
@@ -32,11 +26,7 @@ $(BUILDDIR)/attacker: $(ATTACKER_OBJS) | $(BUILDDIR)
 $(BUILDDIR)/victim: $(VICTIM_OBJS) | $(BUILDDIR)
 	$(CC) $(CFLAGS) -o $@ $(VICTIM_OBJS) $(LDFLAGS)
 
-
-$(WKDM_OBJ): $(WKDM) $(WKDM_H) | $(BUILDDIR)
-	$(CC) $(CFLAGS) -c -o $@ $(WKDM)
-
-$(BUILDDIR)/%.o: $(SRCDIR)/%.c $(WKDM_H) $(HEADERS) | $(BUILDDIR)
+$(BUILDDIR)/%.o: $(SRCDIR)/%.c $(HEADERS) | $(BUILDDIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(BUILDDIR):

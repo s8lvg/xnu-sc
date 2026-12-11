@@ -22,9 +22,8 @@
 #include <libproc.h>
 #include <sys/proc_info.h>
 
-#include "wkdm.h"
 #include "common.h"
-#include "svp_pressure.h"
+#include "pressure.h"
 #include "svp.h"
 
 #define SOCK_PATH "/tmp/svp_sc.sock"
@@ -118,7 +117,7 @@ int main(void) {
 
   /* Set up memory pressure. */
   pressure_t pressure;
-  if (setup_pressure(&pressure, phys, 512, 50, 2, 10) < 0) {
+  if (setup_pressure_svp(&pressure, phys, 512, 50, 2, 10) < 0) {
     LOG_ERROR("attacker: failed to set up pressure\n");
     return 1;
   }

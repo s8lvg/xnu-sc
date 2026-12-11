@@ -1,5 +1,5 @@
 /*
- * common.h — Shared helpers (logging, timing, memory queries).
+ * common.h - Shared helpers (logging, timing, memory queries).
  */
 
 #ifndef COMMON_H

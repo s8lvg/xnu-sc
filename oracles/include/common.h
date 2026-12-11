@@ -1,6 +1,5 @@
 /*
- * common.h — Shared helpers. Logging, parsing, and sysctl reads.
- *
+ * common.h - Shared helpers: logging, env parsing, timing, and sysctl reads.
  */
 
 #ifndef COMMON_H
@@ -46,6 +45,32 @@ static inline void log_emit(FILE* stream, const char* prefix, const char* fmt, .
 
 /* victim word position (middle of 16KB page) */
 #define VICTIM_POS 2048
+
+/* Shared attack & pressure defaults */
+#define ATTACK_MULTI_K 16
+#define ATTACK_PRESSURE_MARGIN_MB 25
+#define ATTACK_CHURN_WORKERS 2
+#define ATTACK_ATTACKER_CORE_TAG 1
+#define ATTACK_CHURN_CORE_TAG_BASE 2
+#define ATTACK_CHURN_WINDOW_PCT 93
+#define ATTACK_COLD_ALLOC_MB 768
+#define ATTACK_STAGE1_PROBE_LOW_BITS 0x1u
+
+/* Classifier return values */
+#define CLASSIFY_UNKNOWN (-1)
+#define CLASSIFY_NOMATCH 0
+#define CLASSIFY_MATCH 1
+
+/* Shared Stage 1 / Stage 2 / DP filler calibration constants */
+#define STAGE1_BIT9_PASSES 2
+#define STAGE1_PROGRESS_INTERVAL 100
+#define STAGE2_EXACT_SUFFIX 0x42u
+#define STAGE2_LOWER_CANDIDATE_COUNT 512u
+#define STAGE2_PROGRESS_INTERVAL 128
+#define CAL_MAX_TARGET 680
+#define CAL_DENSE_MIN 100
+#define CAL_N_RETRIES 20
+#define CAL_MAX_FILLER 32
 
 /* Fast path for vm.compressor_compressed_bytes polling (monotonically increasing). */
 static int g_cb_mib[CTL_MAXNAME];
@@ -113,7 +138,10 @@ static inline uint64_t get_current_wired_bytes(void) {
 static inline uint64_t get_compressed_bytes(void) {
   uint64_t v = 0;
   size_t len = sizeof(v);
-  sysctl(g_cb_mib, (u_int)g_cb_mib_len, &v, &len, NULL, 0);
+  if (sysctl(g_cb_mib, (u_int)g_cb_mib_len, &v, &len, NULL, 0) != 0) {
+    LOG_ERROR("FATAL: sysctl(vm.compressor_compressed_bytes) failed: %s\n", strerror(errno));
+    abort();
+  }
   return v;
 }
 
@@ -121,7 +149,10 @@ static inline uint64_t get_compressed_bytes(void) {
 static inline uint64_t get_compressor_bytes_used(void) {
   uint64_t v = 0;
   size_t len = sizeof(v);
-  sysctl(g_bused_mib, (u_int)g_bused_mib_len, &v, &len, NULL, 0);
+  if (sysctl(g_bused_mib, (u_int)g_bused_mib_len, &v, &len, NULL, 0) != 0) {
+    LOG_ERROR("FATAL: sysctl(vm.compressor_bytes_used) failed: %s\n", strerror(errno));
+    abort();
+  }
   return v;
 }
 

@@ -39,7 +39,7 @@ typedef struct {
 /*
  * Churn worker thread: continuously cycles pages (single-word touch on
  * head + madvise DONTNEED on tail).  Compression oracle doesn't need a
- * specific fill pattern — churn pages compress to zero-page tokens.
+ * specific fill pattern - churn pages compress to zero-page tokens.
  */
 static void* churn_worker_main(void* arg) {
   churn_worker_t* w = (churn_worker_t*)arg;
@@ -59,7 +59,7 @@ static void* churn_worker_main(void* arg) {
 /*
  * Wire as much physical RAM as possible: compute target from the (static)
  * wire limit minus currently-wired pages minus a small margin, then mmap,
- * write a byte to each page (break zero-page sharing — otherwise mlocked
+ * write a byte to each page (break zero-page sharing - otherwise mlocked
  * anon pages may back-share a single zero frame and produce no real
  * pressure), then mlock.  Retry on EAGAIN (transient race with another
  * wirer).
@@ -110,7 +110,7 @@ static inline int setup_wired_region(pressure_t* p, uint64_t phys, size_t margin
  * Set up memory pressure: mlock most of RAM, then split the remaining
  * physical memory into per-worker churn ring buffers. Each worker keeps
  * window_pct% of its region resident while cycling the rest via
- * MADV_DONTNEED.  Workers write a single zero word per head page — the
+ * MADV_DONTNEED.  Workers write a single zero word per head page - the
  * resulting churn pages compress to zero-page tokens, so co-compressed
  * churn contributes multiples of 64 bytes and the attacker's exact-delta
  * (128/192) classification is noise-free.
